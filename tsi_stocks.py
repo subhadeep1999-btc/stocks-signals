@@ -757,7 +757,7 @@ def try_code(st, message_id, text, sent_ts=None):
         send("❌ That code did not work (%s)\n\n%s\nTap the new link I send next and paste the new code AT ONCE, while I am listening." % (str(e)[:160], hint))
     except (Exception, SystemExit) as e:
         send("❌ Login problem: %s" % (str(e)[:250] or type(e).__name__))
-    st["login_prompt_ts"] = 0
+    st["login_prompt_day"] = ""                                  # a code that failed earns ONE fresh link
     return False
 
 
@@ -766,6 +766,16 @@ def tg_delete(message_id):
         requests.post("https://api.telegram.org/bot%s/deleteMessage" % TG_TOKEN, data={"chat_id": TG_CHAT_ID, "message_id": message_id}, timeout=10)
     except Exception:
         pass
+
+
+LOGIN_DAYS = [d.strip()[:3].title() for d in env("LOGIN_DAYS", "Mon,Tue,Wed,Thu,Fri").split(",") if d.strip()]   # days the login link may be sent
+
+
+def may_prompt(st, now):
+    """The login link goes out ONCE per day: only on LOGIN_DAYS, only between LOGIN_FROM_IST and 15:15, and never twice the same day."""
+    minute = now.hour * 60 + now.minute
+    return (now.strftime("%a") in LOGIN_DAYS and hm(env("LOGIN_FROM_IST", "08:00")) <= minute <= hm("15:15")
+            and st.get("login_prompt_day") != now.strftime("%Y-%m-%d"))
 
 
 def login_prompt(minutes=None):
@@ -942,10 +952,13 @@ def main():
     try:
         if "--login-link" in sys.argv:                           # send the link and stay a few minutes for the code
             if load_token(today, now) is None:
-                listen = int(env("LOGIN_LISTEN_MIN", "8"))
-                login_prompt(listen)
-                st["login_prompt_ts"] = int(now.timestamp())
-                wait_for_login(st, now, listen, quiet=True)
+                if may_prompt(st, now):
+                    listen = int(env("LOGIN_LISTEN_MIN", "8"))
+                    st["login_prompt_day"] = today
+                    login_prompt(listen)
+                    wait_for_login(st, now, listen, quiet=True)
+                else:
+                    print("No login link sent: not a login day / outside the login hours / already sent today.", flush=True)
             else:
                 send("✅ You are already logged in to FYERS for today.")
             return
@@ -956,13 +969,13 @@ def main():
             minute = now.hour * 60 + now.minute
             deliver(poll_commands(st, int(now.timestamp())))     # a code you sent is turned into a login right here
             token = load_token(today, now)
-            if not token and hm(env("LOGIN_FROM_IST", "08:00")) <= minute <= hm("15:15"):
+            if not token and now.strftime("%a") in LOGIN_DAYS and hm(env("LOGIN_FROM_IST", "08:00")) <= minute <= hm("15:15"):
                 if st.get("refresh_day") != today:
                     st["refresh_day"] = today
                     try_refresh(now)                              # automatic login first, if a PIN is set
                     token = load_token(today, now)
-                if not token and int(now.timestamp()) - st.get("login_prompt_ts", 0) >= 3600:
-                    st["login_prompt_ts"] = int(now.timestamp())
+                if not token and may_prompt(st, now):
+                    st["login_prompt_day"] = today
                     login_prompt(int(env("LOGIN_LISTEN_MIN", "8")))
                     # stay a few minutes so a code sent right away is used while it is still fresh; later codes are read by the next runs
                     if wait_for_login(st, now, int(env("LOGIN_LISTEN_MIN", "8")), quiet=True):
