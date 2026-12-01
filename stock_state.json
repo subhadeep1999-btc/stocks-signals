@@ -30,7 +30,7 @@
  "login_prompt_ts": 1796031939,
  "refresh_day": "2026-12-01",
  "reminded": false,
- "report_day": "2026-11-26",
+ "report_day": "2026-12-01",
  "s2": {
   "closed": [],
   "note_day": "",
@@ -349,8 +349,8 @@
   ]
  },
  "summary": false,
- "system": 4,
- "tg_offset": 758828040,
+ "system": 2,
+ "tg_offset": 758828041,
  "watermark": {
   "ADANIENSOL": 1795686300,
   "ADANIENT": 1795686300,
