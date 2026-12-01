@@ -287,20 +287,45 @@ def fyers_symbol(sym):
     return "NSE:%s-EQ" % sym
 
 
-SWITCH_ROWS = [[("System 1 - TSI hourly", "sys:1"), ("System 2 - 5 EMA 15m", "sys:2")]]
+try:                                                             # Systems 3 and 4 are optional files: delete system3.py / system4.py and they vanish
+    import system3 as S3
+except Exception as _e:
+    S3 = None
+try:
+    import system4 as S4
+except Exception as _e:
+    S4 = None
+EXTRA = {3: S3, 4: S4}
+
+
+def switch_rows():
+    rows = [[("System 1 - TSI hourly", "sys:1"), ("System 2 - 5 EMA 15m", "sys:2")]]
+    extra = [(m.LABEL, "sys:%d" % n) for n, m in sorted(EXTRA.items()) if m is not None]
+    return rows + ([extra] if extra else [])
+
+
+SWITCH_ROWS = switch_rows()
 
 
 def switch_system(st, n):
     """You chose System 1 or 2. Only the active one scans and sends alerts; the other one's tracked trades are kept but not watched."""
+    if n in EXTRA and EXTRA[n] is None:
+        return ("System %d is not installed (its file is not in the repo). Active stays System %d." % (n, st.get("system", 1)), SWITCH_ROWS)
     st["system"] = n
     note = ""
     if n == 1 and st.get("s2", {}).get("trades"):
         note = "\n⚠️ You still have System 2 trades open (%s). They are NOT watched while System 1 is active." % ", ".join(sorted(st["s2"]["trades"]))
     if n == 2 and st.get("holdings"):
         note = "\n⚠️ System 1 is tracking %s. It is NOT watched while System 2 is active." % ", ".join(sorted(st["holdings"]))
-    what = ("hourly TSI crossover + 2h EMA alerts, as before" if n == 1 else
-            "5 EMA (30m) on the 15m chart. Signals come as one green (bullish) list and one red (bearish) list, with BUY / SELL buttons below")
-    return ("✅ System %d is now active: %s.%s\n\nSwitch any time: tap a button or send system 1 / system 2." % (n, what, note), SWITCH_ROWS)
+    if n == 1:
+        what = "hourly TSI crossover + 2h EMA alerts, as before"
+    elif n == 2:
+        what = "5 EMA (30m) on the 15m chart. Signals come as one green (bullish) list and one red (bearish) list, with BUY / SELL buttons below"
+    else:
+        what = EXTRA[n].DESC
+    if n in (3, 4) and st.get("s2", {}).get("trades") and n == 3:
+        note += "\n⚠️ You still have System 2 trades open (%s). They are NOT watched while System 3 is active." % ", ".join(sorted(st["s2"]["trades"]))
+    return ("✅ System %d is now active: %s.%s\n\nSwitch any time: tap a button or send system 1 / 2 / 3 / 4." % (n, what, note), SWITCH_ROWS)
 
 
 def poll_commands(st, now_ts):
@@ -358,19 +383,21 @@ def poll_commands(st, now_ts):
         if looks_like_code(text):
             try_code(st, m.get("message_id"), text, m.get("date"))
             continue
-        msw = re.match(r"^/?(?:system|sys)\s*([12])\b", text, re.I) or re.match(r"^s([12])$", low)
+        msw = re.match(r"^/?(?:system|sys)\s*([1-4])\b", text, re.I) or re.match(r"^s([1-4])$", low)
         if msw:
             replies.append(switch_system(st, int(msw.group(1))))
             continue
         if low in ("system", "/system", "menu", "/menu", "systems"):
-            replies.append(("Active: System %d.\nSystem 1 = hourly TSI crossover + 2h EMA alerts.\nSystem 2 = 5 EMA (30m) on the 15m chart with BUY / SELL buttons.\nTap one:" % st.get("system", 1), SWITCH_ROWS))
+            replies.append(("Active: System %d.\nSystem 1 = hourly TSI crossover + 2h EMA alerts.\nSystem 2 = 5 EMA (30m) on the 15m chart with BUY / SELL buttons.%s\nTap one:" % (st.get("system", 1), "".join("\nSystem %d = %s." % (n, m.DESC) for n, m in sorted(EXTRA.items()) if m is not None)), SWITCH_ROWS))
             continue
-        if st.get("system") == 2 or re.match(r"^sl\s", text, re.I):
-            r2 = S2.handle_text(st, text, when)
+        cur = st.get("system", 1)
+        if cur in (2, 3, 4) or re.match(r"^sl\s", text, re.I):
+            mod = EXTRA.get(cur) if cur in (3, 4) else S2
+            r2 = (mod or S2).handle_text(st, text, when)
             if r2 is not None:
                 replies += r2
-            elif st.get("system") == 2 and text:
-                replies.append(("System 2 is active. I did not understand \"%s\". Messages: list | OUT <name> | <name> <price> | system 1" % text[:40], None))
+            elif cur in (2, 3, 4) and text:
+                replies.append(("System %d is active. I did not understand \"%s\". Messages: list | chart <name> | OUT <name> | system 1 / 2 / 3 / 4" % (cur, text[:40]), None))
             continue
         mo = re.match(r"^/?(?:i\s+(?:am\s+)?)?(?:out|sell|sold|exit|close)(?:@\w+)?(?:\s+of)?\s+([A-Za-z0-9&\-\.: ]+?)(?:\s+[0-9.]+)?\s*$", text, re.I)
         mi = re.match(r"^/?(?:i\s+)?(?:in|buy|bought|long)(?:@\w+)?\s+([A-Za-z0-9&\-\.: ]+?)(?:\s+[0-9.]+)?\s*$", text, re.I)
@@ -928,6 +955,9 @@ def morning_report(token, st, now):
 S2.NORM = norm
 S2.SEND_BUTTONS = send_buttons
 S2.WAIT_FOR_CANDLE = wait_for_candle
+for _m in (S3, S4):
+    if _m is not None:
+        _m.WAIT_FOR_CANDLE = wait_for_candle
 
 
 def deliver(replies):
@@ -983,10 +1013,15 @@ def main():
             if not token:
                 print("No FYERS token yet.")
                 return
-        if st.get("system") == 2 and "--check" not in sys.argv:    # System 2: read your messages first (so "system 1" works at once), then its own run
+        sysn = st.get("system", 1)
+        if sysn in EXTRA and EXTRA[sysn] is None:                 # you deleted that system's file: go back to System 1
+            st["system"], sysn = 1, 1
+            send("ℹ️ The system you had active is not in the repo any more, so System 1 is active again.")
+        if sysn in (2, 3, 4) and "--check" not in sys.argv:        # Systems 2-4: read your messages first (so "system 1" works at once), then their own run
             deliver(poll_commands(st, int(now.timestamp())))
-        if st.get("system") == 2 and "--check" not in sys.argv:
-            deliver(S2.run(token, st, now, full="--poll" not in sys.argv))
+            sysn = st.get("system", 1)                            # you may have switched system in that message
+        if sysn in (2, 3, 4) and "--check" not in sys.argv:
+            deliver((S2 if sysn == 2 else EXTRA[sysn]).run(token, st, now, full="--poll" not in sys.argv))
             return
         if "--ema" in sys.argv:
             print("System 1 is active, so the System 2 (ema) job did nothing.", flush=True)
