@@ -78,8 +78,24 @@ def get_token():
             return tok
     except Exception as e:
         print("automatic login did not work:", e)
-    raise SystemExit("No FYERS login for today. In GitHub run the workflow 'tsi-stocks' with cmd = login-link, log in to FYERS, "
-                     "then run 'backtest-s2' again the same day.")
+    code = env("AUTH_CODE")
+    if code:                                                  # login right here with the code you pasted
+        tok = FD.get_token(code)
+        os.makedirs(".token", exist_ok=True)
+        with open(env("FYERS_TOKEN_FILE", ".token/fyers_token.json"), "w") as f:
+            json.dump({"day": today, "token": tok, "ts": int(now.timestamp())}, f)
+        if FD.LAST_REFRESH:
+            with open(env("FYERS_REFRESH_FILE", ".token/fyers_refresh.json"), "w") as f:
+                json.dump({"refresh_token": FD.LAST_REFRESH, "issued": today}, f)
+        with open(".token/new", "w") as f:
+            f.write("new")
+        FD.send("✅ FYERS login OK. The backtest is starting now.")
+        return tok
+    FD.send("🔐 FYERS login needed for the backtest.\n1) Tap this link and log in:\n%s\n"
+            "2) After login copy the WHOLE address of the page you land on (it contains auth_code=).\n"
+            "3) In GitHub: Actions > backtest-s2 > Run workflow, paste that address in the auth_code box, run. "
+            "Do it within 1-2 minutes: the code works only once and expires fast." % FD.login_link())
+    raise SystemExit(0)
 
 
 def fetch(token, symbol, d0, d1):
