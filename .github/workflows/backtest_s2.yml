@@ -7,6 +7,11 @@ on:
         description: "Leverages to test, comma separated (your broker's real leverage is the one that matters)"
         default: "1,3,5,10"
         type: string
+      auth_code:
+        description: "Leave EMPTY first: you get the FYERS login link on Telegram. Then run again and paste the WHOLE address of the page you land on after login"
+        required: false
+        default: ""
+        type: string
       main_lev:
         description: "Leverage shown in detail (per month, per stock)"
         default: "5"
@@ -51,7 +56,15 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           BT_LEVERAGES: ${{ inputs.leverage }}
           BT_MAIN_LEV: ${{ inputs.main_lev }}
+          AUTH_CODE: ${{ inputs.auth_code }}
         run: python backtest_s2.py
+
+      - name: Keep today's FYERS login for the next runs
+        if: ${{ always() && hashFiles('.token/new') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .token
+          key: fyers-token-${{ env.DAY }}-${{ github.run_id }}
 
       - name: Keep the results
         if: always()
