@@ -706,16 +706,21 @@
    "ema75|TATAPOWER|1796885100|-1",
    "dlow|TIINDIA|1796885100|-1",
    "dlow|ADANIGREEN|1796886000|1",
-   "ema75|ESCORTS|1796886000|-1"
+   "ema75|ESCORTS|1796886000|-1",
+   "dlow|ADANIGREEN|1796886900|-1",
+   "ema75|ADANIPOWER|1796886900|-1",
+   "dlow|ASTRAL|1796886900|-1",
+   "ema75|MGL|1796886900|1",
+   "dlow|TATACONSUM|1796886900|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2255.0,
-    "last_checked": 1796886000,
-    "last_pc": 0.38872691933917225,
+    "last": 2253.8,
+    "last_checked": 1796886900,
+    "last_pc": 0.44173513561268657,
     "side": -1
    }
   }
