@@ -671,16 +671,20 @@
    "dhigh|GRSE|1796876100|-1",
    "dlow|RELIANCE|1796877000|-1",
    "ema75|VOLTAS|1796877000|1",
-   "ema75|VOLTAS|1796876100|-1"
+   "ema75|VOLTAS|1796876100|-1",
+   "dlow|AXISBANK|1796877900|-1",
+   "ema75|COCHINSHIP|1796877900|-1",
+   "ema75|SRF|1796877900|-1",
+   "ema75|TATACONSUM|1796877900|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2259.4,
-    "last_checked": 1796877000,
-    "last_pc": 0.19436345966958612,
+    "last": 2257.0,
+    "last_checked": 1796877900,
+    "last_pc": 0.3003798922166349,
     "side": -1
    }
   }
