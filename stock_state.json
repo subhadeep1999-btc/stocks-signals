@@ -663,11 +663,21 @@
    "dhigh|POLICYBZR|1796875200|-1",
    "ema75|TIINDIA|1796875200|-1"
   ],
-  "trades": {}
+  "trades": {
+   "GRSE": {
+    "entry": 2263.8,
+    "entry_label": "candle 09:45\u201310:00 close",
+    "entry_ts": 1796877000,
+    "last": 2263.8,
+    "last_checked": 1796876100,
+    "last_pc": -0.0,
+    "side": -1
+   }
+  }
  },
  "summary": false,
  "system": 5,
- "tg_offset": 758828044,
+ "tg_offset": 758828046,
  "watermark": {
   "ADANIENSOL": 1795686300,
   "ADANIENT": 1795686300,
