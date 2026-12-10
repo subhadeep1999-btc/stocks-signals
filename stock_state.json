@@ -698,16 +698,22 @@
    "dlow|ADANIENT|1796884200|1",
    "dlow|ADANIGREEN|1796884200|1",
    "ema75|AXISBANK|1796884200|1",
-   "ema75|TATAPOWER|1796884200|1"
+   "ema75|TATAPOWER|1796884200|1",
+   "dlow|ADANIENT|1796885100|-1",
+   "dlow|ADANIGREEN|1796885100|-1",
+   "ema75|AXISBANK|1796885100|-1",
+   "dlow|DEEPAKNTR|1796885100|-1",
+   "ema75|TATAPOWER|1796885100|-1",
+   "dlow|TIINDIA|1796885100|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2254.3,
-    "last_checked": 1796884200,
-    "last_pc": 0.41964837883205225,
+    "last": 2253.9,
+    "last_checked": 1796885100,
+    "last_pc": 0.43731778425656376,
     "side": -1
    }
   }
