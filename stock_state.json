@@ -694,16 +694,20 @@
    "dlow|ADANIENT|1796882400|-1",
    "dhigh|SUNPHARMA|1796882400|-1",
    "ema75|TATACONSUM|1796882400|-1",
-   "ema75|VOLTAS|1796882400|-1"
+   "ema75|VOLTAS|1796882400|-1",
+   "dlow|ADANIENT|1796884200|1",
+   "dlow|ADANIGREEN|1796884200|1",
+   "ema75|AXISBANK|1796884200|1",
+   "ema75|TATAPOWER|1796884200|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2255.5,
-    "last_checked": 1796883300,
-    "last_pc": 0.36664016255853793,
+    "last": 2254.3,
+    "last_checked": 1796884200,
+    "last_pc": 0.41964837883205225,
     "side": -1
    }
   }
