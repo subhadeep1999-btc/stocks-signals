@@ -34,7 +34,7 @@ HIST_DAYS = int(env("S5_HIST_DAYS", "30"))
 MAX_AGE_MIN = int(env("S5_MAX_AGE_MIN", "20"))
 CHARTS_MAX = int(env("S5_CHARTS_MAX", "6"))
 CHART_CANDLES = int(env("S5_CHART_CANDLES", "110"))
-PACE = float(env("S2_PACE_SECONDS", "0.7"))
+PACE = float(env("S5_PACE_SECONDS", "0.35"))      # seconds between two stocks (Fyers allows about 10 calls a second)
 SESSION_START, SESSION_END = 9 * 60 + 15, 15 * 60 + 30
 B15 = 900
 LINE = "━━━━━━━━━━━━━━━━"
@@ -471,8 +471,31 @@ def run(token, st, now, full=True):
         return out
     syms = sorted(set(FD.short(s) for s in FD.symbols()) | set(S["trades"]))
     if WAIT_FOR_CANDLE and syms:
+        t0 = time.time()
         WAIT_FOR_CANDLE(token, syms[0], now)
-    hits, errors, stopped = [], [], None
+        now_ts += int(time.time() - t0)                                          # the run may have waited for the candle to close
+    errors, stopped = [], None
+    shown, extra = [0], []
+
+    def emit(h):
+        """Send one alert the moment it is found (chart + caption)."""
+        ctx, i, sym = h["ctx"], h["i"], h["sym"]
+        r = ctx["rows"][i]
+        if h["kind"] == "exit":
+            text = exit_text(sym, S["trades"][sym], ctx, i)
+            title = "EXIT %s %s" % (sym, word(S["trades"][sym]["side"]))
+        else:
+            text = alert_text(sym, ctx, i, h["kind"], h["dir"])
+            title = text.split("\n")[0]
+        if shown[0] < CHARTS_MAX or h["kind"] == "exit":
+            path = draw_chart(sym, ctx, "s5_%d.png" % shown[0], title, mark_t=r["t"], trade=S["trades"].get(sym))
+            res = card(text, path)
+            if res:
+                FD.send(res[0])
+            shown[0] += 1
+        else:
+            extra.append(text.split("\n")[0] + " · close %s · %s" % (num(r["c"]), change_text(ctx, i)))
+
     for n, sym in enumerate(syms):
         if n:
             time.sleep(PACE)
@@ -501,7 +524,7 @@ def run(token, st, now, full=True):
                     if key in S["seen"]:
                         continue
                     S["seen"].append(key)
-                    hits.append({"sym": sym, "ctx": ctx, "i": i, "kind": kind, "dir": d})
+                    emit({"sym": sym, "ctx": ctx, "i": i, "kind": kind, "dir": d})
             tr = S["trades"].get(sym)
             if tr:
                 for i in range(len(rows)):
@@ -512,33 +535,13 @@ def run(token, st, now, full=True):
                         key = "x|%s|%d" % (sym, rows[i]["t"])
                         if key not in S["seen"] and now_ts - rows[i]["end"] <= MAX_AGE_MIN * 60 and mins(rows[i]["end"]) <= LAST_ALERT_MIN:
                             S["seen"].append(key)
-                            hits.append({"sym": sym, "ctx": ctx, "i": i, "kind": "exit", "dir": b})
+                            emit({"sym": sym, "ctx": ctx, "i": i, "kind": "exit", "dir": b})
                 tr["last_checked"] = rows[-1]["t"]
                 tr["last"] = rows[-1]["c"]
                 tr["last_pc"] = trade_pl(tr, rows[-1]["c"])[1]
         except Exception as e:
             errors.append("%s: %s" % (sym, str(e)[:60]))
     del S["seen"][:-600]
-    order = {"exit": 0, "ema75": 1, "dhigh": 2, "dlow": 2}
-    hits.sort(key=lambda h: (order[h["kind"]], h["sym"]))
-    shown, extra = 0, []
-    for h in hits:
-        ctx, i, sym = h["ctx"], h["i"], h["sym"]
-        r = ctx["rows"][i]
-        if h["kind"] == "exit":
-            text = exit_text(sym, S["trades"][sym], ctx, i)
-            title = "EXIT %s %s" % (sym, word(S["trades"][sym]["side"]))
-        else:
-            text = alert_text(sym, ctx, i, h["kind"], h["dir"])
-            title = text.split("\n")[0]
-        if shown < CHARTS_MAX or h["kind"] == "exit":
-            path = draw_chart(sym, ctx, "s5_%d.png" % shown, title, mark_t=r["t"], trade=S["trades"].get(sym))
-            res = card(text, path)
-            if res:
-                out.append(res)
-            shown += 1
-        else:
-            extra.append(text.split("\n")[0] + " · close %s · %s" % (num(r["c"]), change_text(ctx, i)))
     if extra:
         out.append(("➕ MORE ALERTS (%d, no chart)\n%s\n%s\nSend chart <name> for any picture." % (len(extra), LINE, "\n".join(extra)), None))
     if stopped:

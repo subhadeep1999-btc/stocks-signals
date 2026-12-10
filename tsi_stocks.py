@@ -468,13 +468,20 @@ def performance_line(sym, h, c15, rs, es=None):
 
 
 def wait_for_candle(token, sym, now):
-    """Runs start right on a quarter-hour. FYERS may need a few seconds to publish the 15m candle that just closed, so
-    wait (checking one stock every 8 s, at most PROBE_MAX_SEC) until it is there."""
-    now_ts = int(now.timestamp())
+    """The run may start up to ~2.5 minutes BEFORE a quarter-hour (the cron job fires early to cover GitHub's start-up time).
+    Then sleep until the candle closes, and check one stock every 3 s (at most PROBE_MAX_SEC) until FYERS has published it."""
+    now_ts = int(time.time())
+    to_next = ((now_ts // 900) + 1) * 900 - now_ts
+    if 0 < to_next <= 150:
+        print("candle closes in %d s - waiting" % to_next, flush=True)
+        time.sleep(to_next + 1)
+    now_ts = int(time.time())
     exp_start = (now_ts // 900) * 900 - 900                     # IST is a whole number of quarter-hours from UTC
     d = datetime.fromtimestamp(exp_start, IST)
-    if d.date() != now.date() or not (SESSION_START <= d.hour * 60 + d.minute <= SESSION_END - 15):
+    if d.date() != datetime.now(IST).date() or not (SESSION_START <= d.hour * 60 + d.minute <= SESSION_END - 15):
         return True
+    if now_ts - exp_start > 900 + 300:
+        return True                                              # a late run: that candle was published long ago
     waited = 0
     while True:
         try:
@@ -489,8 +496,8 @@ def wait_for_candle(token, sym, now):
         if waited >= PROBE_MAX_SEC:
             print("candle %s not published after %d s - scanning anyway" % (fmt_time(exp_start), waited), flush=True)
             return False
-        time.sleep(8)
-        waited += 8
+        time.sleep(3)
+        waited += 3
 
 
 def scan(token, st, now, poll_only=False):
