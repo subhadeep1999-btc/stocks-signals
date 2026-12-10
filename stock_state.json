@@ -687,16 +687,19 @@
    "dlow|ADANIPORTS|1796879700|1",
    "ema75|ESCORTS|1796879700|1",
    "ema75|ICICIBANK|1796879700|1",
-   "ema75|TATACONSUM|1796879700|-1"
+   "ema75|TATACONSUM|1796879700|-1",
+   "ema75|ADANIPORTS|1796880600|1",
+   "ema75|TATACONSUM|1796880600|1",
+   "dlow|TIINDIA|1796880600|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2256.3,
-    "last_checked": 1796879700,
-    "last_pc": 0.3313013517095149,
+    "last": 2252.3,
+    "last_checked": 1796880600,
+    "last_pc": 0.5079954059545896,
     "side": -1
    }
   }
