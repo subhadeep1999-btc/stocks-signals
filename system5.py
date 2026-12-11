@@ -13,6 +13,8 @@ NO ALERT of any kind for a candle that closes after 2 p.m. IST (variable S5_LAST
          You get an EXIT message with a chart. Send  out RELIANCE  when you are out.
 Messages: <name> | buy <name> | sell <name> | <name> <price> | out <name> | list | chart <name> | help | system 1/2/5
 """
+import csv
+import difflib
 import io
 import re
 import time
@@ -21,6 +23,7 @@ from datetime import datetime
 import requests
 
 import fyers_daily as FD
+import watchlist as W
 from fyers_daily import IST, env
 
 LABEL = "System 5 - 75 EMA + daily EMA3"
@@ -85,6 +88,7 @@ def s5(st):
     S.setdefault("pending", {})
     S.setdefault("seen", [])
     S.setdefault("chart_req", [])
+    S.setdefault("jobs", [])
     return S
 
 
@@ -338,13 +342,39 @@ def exit_text(sym, tr, ctx, i):
 
 
 def help_text():
-    return ("📖 SYSTEM 5 · HELP\n%s\nEnter a trade: send the stock name, e.g. reliance\n"
-            "  or  buy RELIANCE · sell RELIANCE · RELIANCE 2451.5 (your own price)\n"
-            "Side: RSI line (red) above the price line (green) = BUY, below = SELL\n"
-            "Exit: the opposite crossover, you get an EXIT message\n"
-            "No alerts after 2 p.m. IST\n"
-            "Info: list · chart <name> · out <name>\n"
+    return ("📖 SYSTEM 5 · HELP\n%s\n"
+            "WATCHLIST (which stocks I research)\n"
+            "  watch reliance, hdfc bank, sbi   → replaces the list (old ones retire)\n"
+            "  add tata motors, infy            → adds to the list\n"
+            "  remove sbi · watchlist (show it)\n"
+            "TRADES (paper)\n"
+            "  in reliance · buy reliance · sell reliance · buy reliance 2451.5\n"
+            "  Side when you type in: RSI line (red) above price line (green) = BUY, below = SELL\n"
+            "  Exit: the opposite crossover gives an EXIT message · out reliance when you are out\n"
+            "INFO: list (trades) · chart <name> · help\n"
+            "Any capitals, spaces or small spelling slips are fine. No alerts after 2 p.m. IST\n"
             "Switch: system 1 · 2 · 5" % LINE)
+
+
+def trade_match(S, name):
+    k = W.key(name)
+    if not k:
+        return None
+    ks = {sym: W.key(sym) for sym in S["trades"]}
+    for sym, sk in ks.items():
+        if sk == k:
+            return sym
+    cand = [sym for sym, sk in ks.items() if sk.startswith(k)]
+    return cand[0] if len(cand) == 1 else None
+
+
+def watch_card(st, S):
+    w = W.get_watch(st)
+    lines = ["👀 WATCHLIST · %d stock%s%s" % (len(w), "" if len(w) == 1 else "s", " (from stocks.txt)" if not W.is_custom(st) else ""), LINE, " · ".join(w) if w else "empty"]
+    if S["trades"]:
+        lines.append("")
+        lines.append("Open trades (always watched for the exit): " + " · ".join(sorted(S["trades"])))
+    return "\n".join(lines)
 
 
 # ------------------------------------ typed messages ------------------------------------
@@ -354,45 +384,160 @@ def handle_text(st, text, when):
     low = t.lower()
     if low in ("help", "/help", "codes", "/codes", "start", "/start"):
         return [(help_text(), None)]
-    if low in ("list", "/list", "status", "/status"):
+    if S.get("ask") and re.fullmatch(r"[0-9][0-9 ,]*", t):
+        S["answer"] = [int(x) for x in re.findall(r"[0-9]+", t)]
+        return [("✍️ NOTED · your choice. The result follows in a few minutes.", None)]
+    if S.get("ask"):
+        S.pop("ask", None)                                   # a new message means the question is dropped
+    if low in ("watchlist", "/watchlist", "watching", "wl"):
+        return [(watch_card(st, S), None)]
+    if low in ("list", "/list", "status", "/status", "trades"):
         if not S["trades"] and not S["pending"]:
-            return [("📋 POSITIONS\n%s\nNone. Send a stock name to track a trade, e.g. reliance" % LINE, None)]
-        lines = ["📋 POSITIONS · PAPER (no orders)", LINE]
+            return [("📋 TRADES · PAPER\n%s\nNone. Send  in <name>  (or buy / sell <name>) to track one." % LINE, None)]
+        lines = ["📋 TRADES · PAPER (no orders)", LINE]
         for sym, tr in sorted(S["trades"].items()):
             lines.append("%s · %s from %s (%s)%s" % (sym, word(tr["side"]), num(tr["entry"]), tr.get("entry_label", ""),
                                                       (" · now %s · %s%s%%" % (num(tr["last"]), "+" if tr["last_pc"] >= 0 else "-", num(abs(tr["last_pc"])))) if tr.get("last") else ""))
         for sym in sorted(S["pending"]):
             lines.append("%s · entry being worked out…" % sym)
         return [("\n".join(lines), None)]
-    m = re.match(r"^/?(?:chart|zones?)\s+([A-Za-z0-9&\-\.: ]+?)\s*$", t, re.I)
+    m = re.match(r"^/?(?:watch|set\s+watchlist|only)\s+(.+)$", t, re.I | re.S)
     if m:
-        sym = _norm(m.group(1))
-        if sym not in S["chart_req"]:
-            S["chart_req"].append(sym)
-        return [("📊 Chart for %s noted. The picture comes at my next check (a few minutes)." % sym, None)]
-    m = re.match(r"^/?(?:i\s+(?:am\s+)?)?(?:out|exit|close|sold|squareoff)(?:\s+of)?\s+([A-Za-z0-9&\-\.: ]+?)(?:\s+[0-9.]+)?\s*$", t, re.I)
+        S["jobs"].append({"verb": "watch", "names": W.split_names(m.group(1)), "done": [], "notes": [], "bad": []})
+        return [("✍️ NOTED · watchlist. I am matching the names; the card follows in a few minutes.", None)]
+    m = re.match(r"^/?add\s+(.+)$", t, re.I | re.S)
     if m:
-        sym = _norm(m.group(1))
-        tr = S["trades"].pop(sym, None)
+        S["jobs"].append({"verb": "add", "names": W.split_names(m.group(1)), "done": [], "notes": [], "bad": []})
+        return [("✍️ NOTED · add. I am matching the names; the card follows in a few minutes.", None)]
+    m = re.match(r"^/?(?:remove|drop|delete|retire|unwatch)\s+(.+)$", t, re.I | re.S)
+    if m:
+        S["jobs"].append({"verb": "remove", "names": W.split_names(m.group(1)), "done": [], "notes": [], "bad": []})
+        return [("✍️ NOTED · remove. The card follows in a few minutes.", None)]
+    m = re.match(r"^/?(?:chart|zones?)\s+(.+?)\s*$", t, re.I)
+    if m:
+        S["jobs"].append({"verb": "chart", "names": W.split_names(m.group(1))[:3], "done": [], "notes": [], "bad": []})
+        return [("📊 NOTED · chart. The picture comes at my next check (a few minutes).", None)]
+    m = re.match(r"^/?(?:i\s+(?:am\s+)?)?(?:out|exit|close|sold|squareoff)(?:\s+of)?\s+(.+?)(?:\s+[0-9.]+)?\s*$", t, re.I)
+    if m:
+        sym = trade_match(S, m.group(1))
+        if not sym:
+            return [("ℹ️ I am not tracking a trade in \"%s\". Type list to see your trades." % m.group(1).strip(), None)]
+        tr = S["trades"].pop(sym)
         S["pending"].pop(sym, None)
-        if not tr:
-            return [("ℹ️ I was not tracking %s." % sym, None)]
-        out = ["👍 OUT · %s\n%s\nStopped tracking. %s from %s." % (sym, LINE, word(tr["side"]), num(tr["entry"]))]
+        msg = "👍 OUT · %s\n%s\nStopped tracking. %s from %s." % (sym, LINE, word(tr["side"]), num(tr["entry"]))
         if tr.get("last"):
             pts, pc = trade_pl(tr, tr["last"])
-            out[0] += "\nLast price %s → %s%s pts (%s%.2f%%)" % (num(tr["last"]), "+" if pts >= 0 else "-", num(abs(pts)), "+" if pc >= 0 else "-", abs(pc))
-        return [(out[0], None)]
-    m = re.match(r"^/?(?:(buy|sell|long|short|in)\s+)?([A-Za-z][A-Za-z0-9&\-\. ]{0,29}?)(?:\s+([0-9]+(?:\.[0-9]+)?))?\s*$", t, re.I)
-    if m and not re.match(r"^(system|sys|menu|systems)\b", low):
-        w = (m.group(1) or "").lower()
+            msg += "\nLast price %s → %s%s pts (%s%.2f%%)" % (num(tr["last"]), "+" if pts >= 0 else "-", num(abs(pts)), "+" if pc >= 0 else "-", abs(pc))
+        return [(msg, None)]
+    m = re.match(r"^/?(buy|sell|long|short|in|enter|track)\s+(.+?)(?:\s+([0-9]+(?:\.[0-9]+)?))?\s*$", t, re.I)
+    if m:
+        w = m.group(1).lower()
         side = 1 if w in ("buy", "long") else -1 if w in ("sell", "short") else None
-        sym = _norm(m.group(2))
+        S["jobs"].append({"verb": "in", "names": W.split_names(m.group(2))[:1], "side": side, "price": float(m.group(3)) if m.group(3) else None,
+                          "when": when, "done": [], "notes": [], "bad": []})
+        return [("✍️ NOTED · entry. I am working out the entry from the last closed 15m candle. The card follows in a few minutes.", None)]
+    return [("ℹ️ I did not act on \"%s\".\n%s\nwatch a, b, c · add a · remove a · watchlist\nin a · buy a · sell a · out a · list · chart a · help" % (t[:40], LINE), None)]
+
+
+def run_jobs(st, S, out):
+    """Turn typed watch / add / remove / in / chart commands into actions. One question at a time when a name is unclear."""
+    jobs = S["jobs"]
+    if not jobs and not S.get("ask"):
+        return
+    rows, full = W.load_master()
+    if jobs and not full:
+        out.append(("⚠️ The full NSE list could not be downloaded just now, so I can only match the stocks in stocks.txt and your watchlist. Try again later for other names.", None))
+    S["jobs"] = []
+    queue = list(jobs)
+    ask = S.pop("ask", None)
+    ans = S.pop("answer", None)
+    if ask:
+        job = ask["job"]
+        picks = [ask["options"][n - 1] for n in (ans or []) if 1 <= n <= len(ask["options"])]
+        if not picks:
+            out.append(("❓ I could not use that answer. Send the stock again, e.g. watch %s." % ask["raw"], None))
+        else:
+            job["done"] += picks
+            job["notes"].append("%s → %s" % (ask["raw"], ", ".join(picks)))
+            queue.insert(0, job)
+    while queue:
+        job = queue.pop(0)
+        blocked = False
+        while job["names"]:
+            raw = job["names"].pop(0)
+            r = W.resolve(raw)
+            if r[0] == "ok":
+                if r[1] not in job["done"]:
+                    job["done"].append(r[1])
+                if W.key(raw) != W.key(r[1]):
+                    job["notes"].append("%s → %s%s" % (raw.strip(), r[1], " (spelling corrected)" if r[2] else ""))
+            elif r[0] == "ask":
+                S["ask"] = {"job": job, "raw": raw.strip(), "options": r[1]}
+                out.append((W.ask_card(raw.strip(), r[1], rows), None))
+                blocked = True
+                break
+            else:
+                job["bad"].append("%s%s" % (raw.strip(), (" (closest: %s)" % ", ".join(r[1][:3])) if r[1] else ""))
+        if blocked:
+            S["jobs"] = queue                         # the other typed commands wait until the question is answered
+            return
+        finish_job(st, S, job, out)
+
+
+def finish_job(st, S, job, out):
+    verb, done = job["verb"], job["done"]
+    understood = ("Understood: " + " · ".join(job["notes"])) if job["notes"] else ""
+    bad = ("Not found: " + "; ".join(job["bad"])) if job["bad"] else ""
+    if verb in ("watch", "add", "remove"):
+        if not done:
+            out.append(("⚠️ WATCHLIST · nothing changed\n%s\n%s" % (LINE, bad or "No stock name found."), None))
+            return
+        old = W.get_watch(st)
+        if verb == "watch":
+            new = done
+        elif verb == "add":
+            new = old + [s for s in done if s not in old]
+        else:
+            new = [s for s in old if s not in done]
+        if len(new) > W.WATCH_MAX:
+            out.append(("⚠️ WATCHLIST · nothing changed\n%s\n%d stocks is more than the limit of %d. Remove some first." % (LINE, len(new), W.WATCH_MAX), None))
+            return
+        W.set_watch(st, new)
+        title = {"watch": "REPLACED", "add": "ADDED", "remove": "REMOVED"}[verb]
+        lines = ["👀 WATCHLIST · %s" % title, LINE, "Now watching (%d): %s" % (len(new), " · ".join(new) if new else "nobody")]
+        if verb == "remove" and [s for s in done if s not in old]:
+            lines.append("Was not in the list: " + " · ".join(s for s in done if s not in old))
+        if verb == "add":
+            lines.append("Added: " + " · ".join(s for s in done if s not in old) if [s for s in done if s not in old] else "Already in the list: " + " · ".join(done))
+        gone = [s for s in old if s not in new]
+        if gone:
+            lines.append(("Retired (%d): %s" % (len(gone), " · ".join(gone))) if len(gone) <= 12 else "Retired: %d stocks of the old list" % len(gone))
+        held = [s for s in gone if s in S["trades"]]
+        if held:
+            lines.append("Still watched for the exit only: %s (until you send out NAME)" % " · ".join(held))
+        if understood:
+            lines.append(understood)
+        if bad:
+            lines.append(bad)
+        out.append(("\n".join(lines), None))
+    elif verb == "chart":
+        for s in done:
+            if s not in S["chart_req"]:
+                S["chart_req"].append(s)
+        if bad:
+            out.append(("⚠️ CHART · %s" % bad, None))
+    elif verb == "in":
+        if not done:
+            out.append(("⚠️ ENTRY · not started\n%s\n%s" % (LINE, bad or "No stock name found."), None))
+            return
+        sym = done[0]
         if sym in S["trades"]:
             tr = S["trades"][sym]
-            return [("ℹ️ Already tracking %s: %s from %s." % (sym, word(tr["side"]), num(tr["entry"])), None)]
-        S["pending"][sym] = {"when": when, "side": side, "price": float(m.group(3)) if m.group(3) else None}
-        return [("✍️ NOTED · %s\n%s\nI am working out the entry from the last closed 15m candle. The card follows in a few minutes." % (sym, LINE), None)]
-    return None
+            out.append(("ℹ️ Already tracking %s: %s from %s." % (sym, word(tr["side"]), num(tr["entry"])), None))
+            return
+        S["pending"][sym] = {"when": job.get("when", 0), "side": job.get("side"), "price": job.get("price")}
+        if understood:
+            out.append(("✍️ ENTRY · %s\n%s\n%s" % (sym, LINE, understood), None))
 
 
 # ------------------------------------ the run ------------------------------------
@@ -447,6 +592,7 @@ def run(token, st, now, full=True):
     S = s5(st)
     out = []
     now_ts = int(now.timestamp())
+    run_jobs(st, S, out)
     if S["pending"]:
         resolve_pending(token, S, now_ts, out)
     for n, sym in enumerate(S["chart_req"][:4]):
@@ -469,7 +615,7 @@ def run(token, st, now, full=True):
     minute = now.hour * 60 + now.minute
     if not full or not (now.weekday() < 5 and SESSION_START <= minute <= LAST_ALERT_MIN + 5):
         return out
-    syms = sorted(set(FD.short(s) for s in FD.symbols()) | set(S["trades"]))
+    syms = sorted(set(W.get_watch(st)) | set(S["trades"]))
     if WAIT_FOR_CANDLE and syms:
         t0 = time.time()
         WAIT_FOR_CANDLE(token, syms[0], now)
