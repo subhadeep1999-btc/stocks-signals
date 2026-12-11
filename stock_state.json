@@ -726,16 +726,17 @@
    "dlow|ESCORTS|1796973300|-1",
    "dhigh|MGL|1796974200|1",
    "dhigh|PIDILITIND|1796974200|-1",
-   "dhigh|PIDILITIND|1796973300|1"
+   "dhigh|PIDILITIND|1796973300|1",
+   "dhigh|PIDILITIND|1796975100|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2217.6,
-    "last_checked": 1796974200,
-    "last_pc": 2.0408163265306243,
+    "last": 2217.9,
+    "last_checked": 1796975100,
+    "last_pc": 2.0275642724622354,
     "side": -1
    }
   }
