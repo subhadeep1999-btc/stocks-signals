@@ -728,16 +728,19 @@
    "dhigh|PIDILITIND|1796974200|-1",
    "dhigh|PIDILITIND|1796973300|1",
    "dhigh|PIDILITIND|1796975100|1",
-   "dlow|ESCORTS|1796976000|-1"
+   "dlow|ESCORTS|1796976000|-1",
+   "ema75|DEEPAKNTR|1796976900|1",
+   "dlow|ESCORTS|1796976900|1",
+   "dlow|GRSE|1796976900|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2216.7,
-    "last_checked": 1796976000,
-    "last_pc": 2.0805724887357697,
+    "last": 2223.0,
+    "last_checked": 1796976900,
+    "last_pc": 1.8022793532997694,
     "side": -1
    }
   }
