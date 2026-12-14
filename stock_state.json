@@ -738,16 +738,17 @@
    "ema75|DEEPAKNTR|1797220800|1",
    "dlow|GRSE|1797220800|-1",
    "dlow|SRF|1797220800|-1",
-   "ema75|VOLTAS|1797220800|-1"
+   "ema75|VOLTAS|1797220800|-1",
+   "dlow|GRSE|1797221700|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2207.4,
-    "last_checked": 1797220800,
-    "last_pc": 2.4913861648555566,
+    "last": 2210.0,
+    "last_checked": 1797221700,
+    "last_pc": 2.376535029596262,
     "side": -1
    }
   }
