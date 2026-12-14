@@ -745,16 +745,17 @@
    "dhigh|ATHERENERG|1797223500|-1",
    "dhigh|ATHERENERG|1797226200|1",
    "ema75|DEEPAKNTR|1797226200|-1",
-   "ema75|ADANIENSOL|1797228000|-1"
+   "ema75|ADANIENSOL|1797228000|-1",
+   "dhigh|ATHERENERG|1797229800|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2202.0,
-    "last_checked": 1797228900,
-    "last_pc": 2.729923138086411,
+    "last": 2201.6,
+    "last_checked": 1797229800,
+    "last_pc": 2.747592543510923,
     "side": -1
    }
   }
