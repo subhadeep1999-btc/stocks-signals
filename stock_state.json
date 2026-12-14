@@ -747,7 +747,17 @@
  },
  "summary": false,
  "system": 5,
- "tg_offset": 758828048,
+ "tg_offset": 758828050,
+ "watchlist": [
+  "DEEPAKNTR",
+  "POLICYBZR",
+  "SRF",
+  "VOLTAS",
+  "ADANIENSOL",
+  "SUNPHARMA",
+  "GRSE",
+  "ICICIBANK"
+ ],
  "watermark": {
   "ADANIENSOL": 1795686300,
   "ADANIENT": 1795686300,
