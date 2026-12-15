@@ -653,17 +653,7 @@
  },
  "s5": {
   "chart_req": [],
-  "jobs": [
-   {
-    "bad": [],
-    "done": [],
-    "names": [
-     "mankind pharma."
-    ],
-    "notes": [],
-    "verb": "add"
-   }
-  ],
+  "jobs": [],
   "pending": {},
   "seen": [
    "dlow|ADANIGREEN|1796875200|-1",
@@ -780,7 +770,7 @@
  },
  "summary": false,
  "system": 5,
- "tg_offset": 758828053,
+ "tg_offset": 758828055,
  "watchlist": [
   "DEEPAKNTR",
   "POLICYBZR",
@@ -790,7 +780,8 @@
   "SUNPHARMA",
   "GRSE",
   "ICICIBANK",
-  "ATHERENERG"
+  "ATHERENERG",
+  "MANKIND"
  ],
  "watermark": {
   "ADANIENSOL": 1795686300,
