@@ -758,16 +758,18 @@
    "ema75|ATHERENERG|1797306300|1",
    "ema75|DEEPAKNTR|1797306300|1",
    "dlow|GRSE|1797306300|-1",
-   "x|GRSE|1797306300"
+   "x|GRSE|1797306300",
+   "ema75|SRF|1797307200|1",
+   "dhigh|VOLTAS|1797307200|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2182.8,
-    "last_checked": 1797306300,
-    "last_pc": 3.5780545984627614,
+    "last": 2177.6,
+    "last_checked": 1797307200,
+    "last_pc": 3.8077568689813703,
     "side": -1
    }
   }
