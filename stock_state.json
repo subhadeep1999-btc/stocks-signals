@@ -770,16 +770,17 @@
    "ema75|DEEPAKNTR|1797309900|1",
    "ema75|POLICYBZR|1797309900|1",
    "ema75|VOLTAS|1797309900|1",
-   "ema75|POLICYBZR|1797310800|-1"
+   "ema75|POLICYBZR|1797310800|-1",
+   "dhigh|ADANIENSOL|1797311700|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2154.0,
-    "last_checked": 1797310800,
-    "last_pc": 4.850251789027307,
+    "last": 2160.4,
+    "last_checked": 1797311700,
+    "last_pc": 4.567541302235183,
     "side": -1
    }
   }
