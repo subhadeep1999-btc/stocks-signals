@@ -773,16 +773,17 @@
    "ema75|POLICYBZR|1797310800|-1",
    "dhigh|ADANIENSOL|1797311700|-1",
    "ema75|VOLTAS|1797312600|-1",
-   "ema75|ATHERENERG|1797313500|1"
+   "ema75|ATHERENERG|1797313500|1",
+   "dhigh|ADANIENSOL|1797314400|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2165.6,
-    "last_checked": 1797313500,
-    "last_pc": 4.3378390317165945,
+    "last": 2166.0,
+    "last_checked": 1797314400,
+    "last_pc": 4.320169626292083,
     "side": -1
    }
   }
