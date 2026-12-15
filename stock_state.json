@@ -760,16 +760,20 @@
    "dlow|GRSE|1797306300|-1",
    "x|GRSE|1797306300",
    "ema75|SRF|1797307200|1",
-   "dhigh|VOLTAS|1797307200|1"
+   "dhigh|VOLTAS|1797307200|1",
+   "ema75|ATHERENERG|1797308100|-1",
+   "ema75|ICICIBANK|1797308100|-1",
+   "ema75|POLICYBZR|1797308100|-1",
+   "dhigh|VOLTAS|1797308100|-1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2177.6,
-    "last_checked": 1797307200,
-    "last_pc": 3.8077568689813703,
+    "last": 2169.1,
+    "last_checked": 1797308100,
+    "last_pc": 4.183231734252154,
     "side": -1
    }
   }
