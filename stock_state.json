@@ -787,16 +787,18 @@
    "dhigh|ATHERENERG|1797320700|-1",
    "x|GRSE|1797566400",
    "dhigh|MANKIND|1797567300|1",
-   "dhigh|MANKIND|1797568200|-1"
+   "dhigh|MANKIND|1797568200|-1",
+   "dhigh|MANKIND|1797570000|-1",
+   "ema75|RELIANCE|1797570000|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2162.0,
-    "last_checked": 1797569100,
-    "last_pc": 4.496863680537158,
+    "last": 2165.3,
+    "last_checked": 1797570000,
+    "last_pc": 4.351091085784963,
     "side": -1
    }
   }
