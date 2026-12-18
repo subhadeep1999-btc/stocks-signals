@@ -785,16 +785,17 @@
    "ema75|VOLTAS|1797318000|1",
    "dhigh|ADANIENSOL|1797318900|-1",
    "dhigh|ATHERENERG|1797320700|-1",
-   "x|GRSE|1797566400"
+   "x|GRSE|1797566400",
+   "dhigh|MANKIND|1797567300|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2161.4,
-    "last_checked": 1797566400,
-    "last_pc": 4.523367788673915,
+    "last": 2166.7,
+    "last_checked": 1797567300,
+    "last_pc": 4.289248166799203,
     "side": -1
    }
   }
