@@ -793,16 +793,17 @@
    "dhigh|MANKIND|1797570900|1",
    "ema75|RELIANCE|1797578100|-1",
    "ema75|GRSE|1797579000|-1",
-   "ema75|RELIANCE|1797580800|1"
+   "ema75|RELIANCE|1797580800|1",
+   "ema75|GRSE|1797581700|1"
   ],
   "trades": {
    "GRSE": {
     "entry": 2263.8,
     "entry_label": "candle 09:45\u201310:00 close",
     "entry_ts": 1796877000,
-    "last": 2155.8,
-    "last_checked": 1797580800,
-    "last_pc": 4.770739464617015,
+    "last": 2163.2,
+    "last_checked": 1797581700,
+    "last_pc": 4.443855464263644,
     "side": -1
    }
   }
