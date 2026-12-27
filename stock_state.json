@@ -2042,61 +2042,299 @@
      "p": 1176.0,
      "s": "APLLTD",
      "v": 193845.0
+    },
+    {
+     "b": 0.586,
+     "p": 1045.8,
+     "s": "APOLSINHOT",
+     "v": 198.0
+    },
+    {
+     "b": 0.283,
+     "p": 801.45,
+     "s": "ARIHANT",
+     "v": 3064.0
+    },
+    {
+     "b": 1.111,
+     "p": 1411.8,
+     "s": "ARMANFIN",
+     "v": 12638.0
+    },
+    {
+     "b": 0.59,
+     "p": 702.6,
+     "s": "ARROWGREEN",
+     "v": 48582.0
+    },
+    {
+     "b": null,
+     "p": 832.55,
+     "s": "ARYAMAN",
+     "v": 244.0
+    },
+    {
+     "b": 0.915,
+     "p": 1143.0,
+     "s": "ASAHIINDIA",
+     "v": 171323.0
+    },
+    {
+     "b": 0.994,
+     "p": 2470.0,
+     "s": "ASIANPAINT",
+     "v": 271326.0
+    },
+    {
+     "b": null,
+     "p": 785.0,
+     "s": "ASSAMENT",
+     "v": 1.0
+    },
+    {
+     "b": 0.368,
+     "p": 875.05,
+     "s": "ASTERDM",
+     "v": 787900.0
+    },
+    {
+     "b": 0.603,
+     "p": 1132.0,
+     "s": "ASTRAL",
+     "v": 1147107.0
+    },
+    {
+     "b": 0.633,
+     "p": 1892.5,
+     "s": "ASTRAMICRO",
+     "v": 1635407.0
+    },
+    {
+     "b": 0.429,
+     "p": 2160.6,
+     "s": "ATHERENERG",
+     "v": 747451.0
+    },
+    {
+     "b": 0.584,
+     "p": 1356.3,
+     "s": "ATLANTAELE",
+     "v": 35588.0
+    },
+    {
+     "b": 1.202,
+     "p": 952.0,
+     "s": "AUBANK",
+     "v": 818264.0
+    },
+    {
+     "b": null,
+     "p": 868.35,
+     "s": "AUGMONT",
+     "v": 57546.0
+    },
+    {
+     "b": 0.445,
+     "p": 1928.5,
+     "s": "AUROPHARMA",
+     "v": 1155151.0
+    },
+    {
+     "b": 0.899,
+     "p": 1725.9,
+     "s": "AUTOAXLES",
+     "v": 3229.0
+    },
+    {
+     "b": 0.307,
+     "p": 815.95,
+     "s": "AVADHSUGAR",
+     "v": 20177.0
+    },
+    {
+     "b": 1.012,
+     "p": 2375.5,
+     "s": "AVALON",
+     "v": 107014.0
+    },
+    {
+     "b": 1.355,
+     "p": 793.6,
+     "s": "AVANTIFEED",
+     "v": 308896.0
+    },
+    {
+     "b": 1.163,
+     "p": 1393.3,
+     "s": "AXISBANK",
+     "v": 4304562.0
+    },
+    {
+     "b": 0.497,
+     "p": 1740.5,
+     "s": "AXISCADES",
+     "v": 83043.0
+    },
+    {
+     "b": 0.888,
+     "p": 2784.8,
+     "s": "AZAD",
+     "v": 221414.0
+    },
+    {
+     "b": 0.787,
+     "p": 734.95,
+     "s": "BAHETI",
+     "v": 18318.0
+    },
+    {
+     "b": 1.241,
+     "p": 1823.7,
+     "s": "BAJAJFINSV",
+     "v": 311276.0
+    },
+    {
+     "b": 1.527,
+     "p": 1075.0,
+     "s": "BAJFINANCE",
+     "v": 3203131.0
+    },
+    {
+     "b": 1.223,
+     "p": 1599.1,
+     "s": "BALAMINES",
+     "v": 103426.0
+    },
+    {
+     "b": 1.26,
+     "p": 2267.3,
+     "s": "BALKRISIND",
+     "v": 69381.0
+    },
+    {
+     "b": 0.168,
+     "p": 3091.1,
+     "s": "BANARISUG",
+     "v": 171.0
+    },
+    {
+     "b": 0.877,
+     "p": 2894.4,
+     "s": "BASF",
+     "v": 39693.0
+    },
+    {
+     "b": 0.425,
+     "p": 3440.3,
+     "s": "BAYERCROP",
+     "v": 6140.0
+    },
+    {
+     "b": 0.049,
+     "p": 1338.61,
+     "s": "BBETF0432",
+     "v": 1388.0
+    },
+    {
+     "b": 0.559,
+     "p": 2815.0,
+     "s": "BBL",
+     "v": 746623.0
+    },
+    {
+     "b": 0.952,
+     "p": 1021.9,
+     "s": "BBOX",
+     "v": 872328.0
+    },
+    {
+     "b": 1.103,
+     "p": 1202.4,
+     "s": "BBTC",
+     "v": 12831.0
+    },
+    {
+     "b": 1.147,
+     "p": 1119.8,
+     "s": "BDL",
+     "v": 558951.0
+    },
+    {
+     "b": null,
+     "p": 755.25,
+     "s": "BELDING",
+     "v": 46813.0
+    },
+    {
+     "b": 1.171,
+     "p": 2383.5,
+     "s": "BEML",
+     "v": 250091.0
+    },
+    {
+     "b": 0.786,
+     "p": 1798.5,
+     "s": "BETA",
+     "v": 12005.0
+    },
+    {
+     "b": 1.084,
+     "p": 1840.9,
+     "s": "BHARATFORG",
+     "v": 513465.0
+    },
+    {
+     "b": 1.16,
+     "p": 914.45,
+     "s": "BHARATRAS",
+     "v": 139102.0
+    },
+    {
+     "b": 0.731,
+     "p": 1940.0,
+     "s": "BHARTIARTL",
+     "v": 6523761.0
+    },
+    {
+     "b": 0.351,
+     "p": 1461.3,
+     "s": "BHARTIHEXA",
+     "v": 102708.0
+    },
+    {
+     "b": 0.877,
+     "p": 1117.4,
+     "s": "BIL",
+     "v": 3192.0
+    },
+    {
+     "b": 1.129,
+     "p": 779.4,
+     "s": "BIRLACORPN",
+     "v": 33415.0
+    },
+    {
+     "b": 0.863,
+     "p": 1116.9,
+     "s": "BIRLANU",
+     "v": 4613.0
+    },
+    {
+     "b": 1.061,
+     "p": 1615.0,
+     "s": "BLUESTARCO",
+     "v": 264006.0
+    },
+    {
+     "b": 0.535,
+     "p": 775.65,
+     "s": "BLUESTONE",
+     "v": 322723.0
     }
    ],
    "stage": "hist",
    "started": 1798391381,
    "todo": [
-    "APOLSINHOT",
-    "APPLCONTNR",
-    "ARIHANT",
-    "ARMANFIN",
-    "ARROWGREEN",
-    "ARYAMAN",
-    "ASAHIINDIA",
-    "ASIANPAINT",
-    "ASSAMENT",
-    "ASTERDM",
-    "ASTRAL",
-    "ASTRAMICRO",
-    "ATHERENERG",
-    "ATLANTAELE",
-    "AUBANK",
-    "AUGMONT",
-    "AUROPHARMA",
-    "AUTOAXLES",
-    "AVADHSUGAR",
-    "AVALON",
-    "AVANTIFEED",
-    "AXISBANK",
-    "AXISCADES",
-    "AZAD",
-    "BAHETI",
-    "BAJAJFINSV",
-    "BAJFINANCE",
-    "BALAMINES",
-    "BALKRISIND",
-    "BANARISUG",
-    "BASF",
-    "BAYERCROP",
-    "BBETF0432",
-    "BBL",
-    "BBOX",
-    "BBTC",
-    "BDL",
-    "BELDING",
-    "BEML",
-    "BETA",
-    "BHARATFORG",
-    "BHARATRAS",
-    "BHARTIARTL",
-    "BHARTIHEXA",
-    "BIL",
-    "BIRLACORPN",
-    "BIRLALIQID",
-    "BIRLANU",
-    "BLUESTARCO",
-    "BLUESTONE",
     "BOSCH-HCIL",
     "BOSCHLTD",
     "BPLPHARMA",
@@ -2521,7 +2759,7 @@
  },
  "summary": false,
  "system": 6,
- "tg_offset": 758828059,
+ "tg_offset": 758828061,
  "watchlist": [
   "MANKIND",
   "GRSE",
