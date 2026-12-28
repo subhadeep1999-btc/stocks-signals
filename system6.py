@@ -19,7 +19,9 @@ WHAT IT DOES (Mon-Fri)
 Messages: help | settings | <number> <value> | reset all | status | stocks | scan now | rebuild | list | chart <name> [4h] | bought <name> [price] | out <name>
 """
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import requests
@@ -42,6 +44,9 @@ SESSION_START, SESSION_END = 9 * 60 + 15, 15 * 60 + 30
 LAST_1H_START = 15 * 60 + 15
 NIFTY = "NSE:NIFTY50-INDEX"
 BETA_DAYS = 250
+EARLY_SEC = int(env("S6_EARLY_SEC", "420"))                 # a run may start up to 7 minutes before the list time and then waits for the candle
+FAST_GAP = float(env("S6_FAST_GAP", "0.12"))                # seconds between FYERS calls when several are made at once (about 8 a second)
+FAST_WORKERS = 3
 
 # ----------------------------------------------------------------------------------------------------------------------
 # SETTINGS  (the number of a setting never changes: new ones are only added at the end)
@@ -903,17 +908,48 @@ def due_slots(S, C, now, now_ts):
         for lab in [x for x in C[key].split(",") if x]:
             h, m = int(lab[:2]), int(lab[3:])
             ts = int(now.replace(hour=h, minute=m, second=0, microsecond=0).timestamp())
-            if ts - 180 <= now_ts <= ts + 1500:
+            if ts - EARLY_SEC <= now_ts <= ts + 1500:
                 k = "%s|%s|%s" % (now.strftime("%Y-%m-%d"), tf, lab)
                 if k not in S["sent"]:
                     out.append({"tf": tf, "label": lab, "ts": ts, "key": k, "manual": False})
     return out
 
 
+_pace_lock = threading.Lock()
+_pace_last = [0.0]
+
+
+def _pace(gap):
+    with _pace_lock:
+        wait = _pace_last[0] + gap - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _pace_last[0] = time.time()
+
+
+def fetch_all(token, syms, days):
+    """60m candles for many stocks, a few calls at once (about 8 a second). {symbol: rows or the error}."""
+    def one(sym):
+        _pace(FAST_GAP)
+        try:
+            return sym, history(token, sym, "60", days)
+        except Exception as e:
+            return sym, e
+    with ThreadPoolExecutor(max_workers=FAST_WORKERS) as ex:
+        return dict(ex.map(one, syms))
+
+
+def merge_raw(old, new):
+    d = {int(c[0]): c for c in old}
+    for c in new:
+        d[int(c[0])] = c                                  # the newer copy of a candle wins (the old one may have been unfinished)
+    return [d[k] for k in sorted(d)]
+
+
 def wait_for_bar(token, sym, need_end, slot_ts, max_sec=120):
     """Wait until FYERS has published the 60m candle that ends at need_end (probe one stock every 5 s)."""
     early = slot_ts - int(time.time())
-    if 0 < early <= 180:
+    if 0 < early <= EARLY_SEC:
         print("slot in %d s - waiting" % early, flush=True)
         time.sleep(early + 2)
     waited = 0
@@ -944,27 +980,41 @@ def scan(token, S, C, due, now, now_ts, out):
     for d in due:
         d["te"] = None if d["manual"] else target_end(d["tf"], d["ts"])
     ends = [d["te"] for d in due if d["te"]]
-    if ends and not any(d["manual"] for d in due):
-        if not wait_for_bar(token, syms[0], max(ends), max(d["ts"] for d in due)):
+    scheduled = bool(ends) and not any(d["manual"] for d in due)
+    raws = {}
+    if scheduled:
+        slot_ts = max(d["ts"] for d in due)
+        if slot_ts - time.time() > 20:                     # early: load the old candles now, before the hour ends
+            print("early start: loading history of %d stocks, then waiting for the candle" % len(syms), flush=True)
+            raws = fetch_all(token, syms, HIST_DAYS)
+        if not wait_for_bar(token, syms[0], max(ends), slot_ts):
             wk = "warn|" + due[0]["key"]
             if wk not in S["seen"]:
                 S["seen"].append(wk)
                 out.append(("ℹ️ System 6: FYERS has not published the %s candle yet (or the market is closed today). I will try again at the next run." % hm(max(ends)), None))
             return
         now_ts = int(time.time())
+        if raws:                                           # the candle is out: fetch only the last days and merge
+            fresh = fetch_all(token, syms, 3)
+            for sym in syms:
+                if isinstance(raws.get(sym), list) and isinstance(fresh.get(sym), list):
+                    raws[sym] = merge_raw(raws[sym], fresh[sym])
+                elif isinstance(fresh.get(sym), Exception):
+                    raws[sym] = fresh[sym]
+        else:
+            raws = fetch_all(token, syms, HIST_DAYS)
+    else:
+        raws = fetch_all(token, syms, HIST_DAYS)
     res = {d["key"]: {"items": [], "span": None, "ok": 0, "skip": 0} for d in due}
     errors, stopped = [], None
     exits = []
     for n, sym in enumerate(syms):
-        if n:
-            time.sleep(PACE)
-        try:
-            raw = history(token, sym, "60", HIST_DAYS)
-        except FD.RateLimited as e:
-            stopped = "%s (stopped after %d of %d stocks)" % (e, n, len(syms))
-            break
-        except FD.FyersError as e:
-            errors.append("%s: %s" % (sym, str(e)[:50]))
+        raw = raws.get(sym)
+        if isinstance(raw, FD.RateLimited):
+            stopped = "%s (some stocks were not read)" % raw
+            continue
+        if isinstance(raw, Exception) or raw is None:
+            errors.append("%s: %s" % (sym, str(raw)[:50]))
             continue
         try:
             rows60 = prep60(raw, now_ts)
