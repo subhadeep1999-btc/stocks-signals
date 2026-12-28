@@ -812,7 +812,10 @@
   "cfg": {},
   "jobs": [],
   "seen": [],
-  "sent": [],
+  "sent": [
+   "manual|1h|1798430021",
+   "manual|4h|1798430021"
+  ],
   "trades": {},
   "uni": {
    "band": [
@@ -3828,7 +3831,7 @@
  },
  "summary": false,
  "system": 6,
- "tg_offset": 758828063,
+ "tg_offset": 758828064,
  "watchlist": [
   "MANKIND",
   "GRSE",
