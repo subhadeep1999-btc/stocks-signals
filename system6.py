@@ -13,9 +13,10 @@ WHAT IT DOES (Mon-Fri)
                   Each line: stock, close price, candle size (high - low), body size (open to close), in points.
   4. TRADES       bought NAME [price]  ->  exit watch on the 1h chart (Hilega: white RSI crosses below the green price line),
                   plus a morning update. out NAME stops it.
-  5. SETTINGS     settings -> numbered list; "3 150000" changes setting 3; help -> commands; status -> what is going on.
+  5. CHARTS       Each list comes with a chart per stock (last 150 candles, both EMAs, BUY signals, order blocks). chart NAME sends one on request.
+  6. SETTINGS     settings -> numbered list; "3 150000" changes setting 3; help -> commands; status -> what is going on.
 
-Messages: help | settings | <number> <value> | reset all | status | stocks | scan now | rebuild | list | bought <name> [price] | out <name>
+Messages: help | settings | <number> <value> | reset all | status | stocks | scan now | rebuild | list | chart <name> [4h] | bought <name> [price] | out <name>
 """
 import re
 import time
@@ -104,6 +105,14 @@ _RAW = [
         ("rsi_len", "RSI length", "int", 9, "", None),
         ("price_len", "Price line (EMA of RSI) length", "int", 3, "", None),
     ]),
+    ("CHARTS AND ORDER BLOCKS", [
+        ("chart_on", "Send a chart with every list", "bool", True, "one picture per stock in the list: candles, both EMAs, BUY signals, order blocks", None),
+        ("chart_n", "Candles in each chart", "int", 150, "30 to 300", None),
+        ("chart_max", "Charts per list (0 = none)", "int", 8, "highest beta first; the rest of the list stays as text", None),
+        ("ob_len", "Order block swing size", "int", 10, "same as your indicator", None),
+        ("ob_keep", "Active order blocks to keep", "int", 20, "same as your indicator", None),
+        ("ob_hist", "Keep used-up order blocks on the chart", "bool", True, "bullish used-up = green, bearish used-up = red", None),
+    ]),
 ]
 
 SETTINGS = []                                                # list of dicts, number = position + 1
@@ -113,7 +122,7 @@ for _g, _items in _RAW:
 BY_KEY = {s["key"]: s for s in SETTINGS}
 BY_NUM = {s["n"]: s for s in SETTINGS}
 MIN_VALUE = {"ema_len": 1, "ema2_len": 1, "adx_len": 1, "adx_smooth": 1, "rsi_len": 2, "price_len": 1, "cool": 0, "min_sig": 0, "win": 0,
-             "pmin": 0, "pmax": 0, "vmin": 0, "vmax": 0, "bmin": -10, "bmax": 0, "gap_max": 0, "adx_level": 0}
+             "pmin": 0, "pmax": 0, "vmin": 0, "vmax": 0, "bmin": -10, "bmax": 0, "gap_max": 0, "adx_level": 0, "chart_n": 30, "chart_max": 0, "ob_len": 1, "ob_keep": 1}
 
 
 def s6(st):
@@ -241,6 +250,7 @@ def help_text():
             "  1h BUY list at 10:15, 11:15, 12:15, 13:15, 14:15, 15:15\n"
             "  4h BUY list at 13:15 and 16:00\n"
             "  Each line: stock · close price · candle size · body size (points). Highest beta first.\n"
+            "  A chart for each stock (candles, both EMAs, BUY signals, order blocks).\n"
             "  A morning update for stocks you bought, and an EXIT message when the Hilega exit comes.\n\n"
             "COMMANDS\n"
             "  settings        → every setting, numbered, with its value\n"
@@ -253,6 +263,7 @@ def help_text():
             "  bought RELIANCE        → start the exit watch (entry = last signal's close)\n"
             "  bought RELIANCE 1245.5 → same, with your own entry price\n"
             "  out RELIANCE    → stop the watch\n"
+            "  chart RELIANCE  → chart of any stock (add 4h for the 4-hour chart)\n"
             "  list            → stocks you are watching\n"
             "  help            → this message\n"
             "  system 1 / 2 / 5 / 6 → switch system\n\n"
@@ -699,8 +710,171 @@ def filtered(S, C):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# order blocks (your indicator's own rule) and charts
+# ----------------------------------------------------------------------------------------------------------------------
+def order_blocks(rows, length=10, keep=20):
+    """Swing high/low pivots; when a close breaks the last swing high a bullish block appears at the lowest candle since that swing
+    (bearish: the highest candle since the swing low). A block is used up when a close goes through it."""
+    n = len(rows)
+    H, L, K = [r["h"] for r in rows], [r["l"] for r in rows], [r["c"] for r in rows]
+    blocks, active = [], []
+    hiLvl = hiIdx = loLvl = loIdx = None
+    hiCrossed = loCrossed = True
+    for i in range(n):
+        if i >= 2 * length:
+            c = i - length
+            if all(H[j] < H[c] for j in range(c - length, c)) and all(H[j] <= H[c] for j in range(c + 1, i + 1)):
+                hiLvl, hiIdx, hiCrossed = H[c], c, False
+            if all(L[j] > L[c] for j in range(c - length, c)) and all(L[j] >= L[c] for j in range(c + 1, i + 1)):
+                loLvl, loIdx, loCrossed = L[c], c, False
+        for b in list(active):                                           # used up: a close went through the block
+            if (b["bias"] == 1 and K[i] < b["lo"]) or (b["bias"] == -1 and K[i] > b["hi"]):
+                b["end"], b["used"] = i, True
+                active.remove(b)
+        for bias, lvl, idx, crossed in ((1, hiLvl, hiIdx, hiCrossed), (-1, loLvl, loIdx, loCrossed)):
+            if lvl is None or crossed:
+                continue
+            if (bias == 1 and K[i] > lvl) or (bias == -1 and K[i] < lvl):
+                if bias == 1:
+                    hiCrossed = True
+                else:
+                    loCrossed = True
+                back = min(i - idx, 400)
+                ext, off = None, 0
+                for j in range(back + 1):
+                    v = L[i - j] if bias == 1 else H[i - j]
+                    if ext is None or (bias == 1 and v < ext) or (bias == -1 and v > ext):
+                        ext, off = v, j
+                pi = i - off
+                blk = {"hi": H[pi], "lo": L[pi], "idx": pi, "born": i, "bias": bias, "end": None, "used": False}
+                if len(active) >= keep:
+                    old = active.pop()
+                    old["end"] = i
+                active.insert(0, blk)
+                blocks.append(blk)
+    return blocks
+
+
+def draw_chart(sym, rows, a, C, title, path, mark_t=None, entry=None):
+    """Candles + EMA 1 + EMA 2 + BUY signals + order blocks. Returns the file path or None."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib.patches import Rectangle
+    except Exception as e:
+        print("no chart:", str(e)[:80], flush=True)
+        return None
+    try:
+        total = len(rows)
+        n = max(30, min(int(C["chart_n"]), 300, total))
+        off = total - n
+        vis = rows[off:]
+        fig, ax = plt.subplots(figsize=(12.5, 7), dpi=100)
+        fig.patch.set_facecolor("#10151c")
+        ax.set_facecolor("#10151c")
+        ax.tick_params(colors="#9aa5b1")
+        for sp in ax.spines.values():
+            sp.set_color("#2a3441")
+        lo, hi = min(r["l"] for r in vis), max(r["h"] for r in vis)
+        span = (hi - lo) or 1.0
+        # order blocks first (behind the candles)
+        for b in order_blocks(rows, C["ob_len"], C["ob_keep"]):
+            if b["used"] and not C["ob_hist"]:
+                continue
+            left = b["born"] - off
+            right = (b["end"] - off) if b["end"] is not None else n
+            if right < 0 or left > n:
+                continue
+            left = max(left, 0) - 0.5
+            if b["used"]:
+                col, al = ("#26a69a", 0.22) if b["bias"] == 1 else ("#ef5350", 0.22)
+            elif b["end"] is not None:
+                col, al = "#9aa5b1", 0.15
+            else:
+                col, al = ("#2157f3", 0.28) if b["bias"] == 1 else ("#f23645", 0.28)
+            ax.add_patch(Rectangle((left, b["lo"]), max(right - left - 0.5, 0.8), b["hi"] - b["lo"], color=col, alpha=al, lw=0, zorder=1))
+        for k, r in enumerate(vis):
+            if mark_t and r["t"] == mark_t:
+                ax.axvspan(k - 0.5, k + 0.5, color="#ffd54f", alpha=0.15, lw=0, zorder=0)
+            col = "#26a69a" if r["c"] >= r["o"] else "#ef5350"
+            ax.plot([k, k], [r["l"], r["h"]], color=col, lw=1, zorder=2)
+            ax.add_patch(Rectangle((k - 0.35, min(r["o"], r["c"])), 0.7, max(abs(r["c"] - r["o"]), span * 0.002), color=col, zorder=3))
+        for key, colr, lab in (("e1", "#ffb300", "EMA %d (%s)" % (C["ema_len"], C["ema_src"])), ("e2", "#42a5f5", "EMA %d (%s)" % (C["ema2_len"], C["ema2_src"]))):
+            e = a[key][off:]
+            xs = [k for k, v in enumerate(e) if v is not None]
+            if xs:
+                ax.plot(xs, [e[k] for k in xs], color=colr, lw=1.6, label="%s  %s" % (lab, num(e[xs[-1]])), zorder=4)
+                lo, hi = min(lo, min(e[k] for k in xs)), max(hi, max(e[k] for k in xs))
+        pad = (hi - lo) * 0.06
+        for k in range(n):
+            i = off + k
+            r = vis[k]
+            if a["buy"][i]:
+                ax.scatter([k], [r["l"] - pad * 0.45], marker="^", s=90, color="#00e5ff" if a["str"][i] else "#69f0ae", zorder=5)
+                ax.annotate("BUY*" if a["str"][i] else "BUY", (k, r["l"] - pad * 0.9), color="#00e5ff" if a["str"][i] else "#69f0ae", fontsize=8, ha="center", va="top", zorder=5)
+            if a["sell"][i]:
+                ax.scatter([k], [r["h"] + pad * 0.45], marker="v", s=90, color="#f48fb1", zorder=5)
+                ax.annotate("SELL", (k, r["h"] + pad * 0.9), color="#f48fb1", fontsize=8, ha="center", va="bottom", zorder=5)
+            if a["exitL"][i] or a["exitS"][i]:
+                ax.annotate("EXIT", (k, r["h"] + pad * 0.5), color="#e1bee7", fontsize=7, ha="center", va="bottom", zorder=5)
+        if entry:
+            ax.axhline(entry, color="#e6edf3", ls="--", lw=1, zorder=4)
+            ax.text(n - 0.4, entry, " entry %s" % num(entry), color="#e6edf3", va="bottom", ha="right", fontsize=9)
+            lo, hi = min(lo, entry), max(hi, entry)
+        ax.set_ylim(lo - pad * 1.6, hi + pad * 1.6)
+        ax.set_xlim(-1, n + 0.5)
+        ax.legend(loc="upper left", fontsize=8, facecolor="#10151c", edgecolor="#2a3441", labelcolor="#e6edf3")
+        ax.set_title(re.sub(r"[^\x20-\x7e]", "", title).strip(" |-"), color="#e6edf3", fontsize=11)
+        ax.grid(color="#1c2530", lw=0.5, zorder=0)
+        ticks = list(range(0, n, 18))
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([datetime.fromtimestamp(vis[k]["t"], IST).strftime("%d %b\n%H:%M") for k in ticks], fontsize=8, rotation=0)
+        fig.savefig(path, format="png", dpi=100, bbox_inches="tight", facecolor=fig.get_facecolor())
+        plt.close(fig)
+        return path
+    except Exception as e:
+        print("chart problem:", str(e)[:150], flush=True)
+        return None
+
+
+def send_photo(path, caption):
+    try:
+        with open(path, "rb") as f:
+            r = requests.post("https://api.telegram.org/bot%s/sendPhoto" % FD.TG_TOKEN,
+                              data={"chat_id": FD.TG_CHAT_ID, "caption": caption[:1020]}, files={"photo": f}, timeout=40)
+        if not r.json().get("ok"):
+            print("photo error:", r.text[:150], flush=True)
+            return False
+        return True
+    except Exception as e:
+        print("photo not sent:", e, flush=True)
+        return False
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # lists
 # ----------------------------------------------------------------------------------------------------------------------
+def sort_items(items, C):
+    key = {"beta": lambda x: (-x["b"], x["s"]), "candle": lambda x: (-x["cs"], x["s"]), "body": lambda x: (-x["bs"], x["s"])}[C["sort"]]
+    return sorted(items, key=key)
+
+
+def send_charts(items, tf, label, side, C, S, manual=False):
+    """One chart per stock of the list (the first chart_max of them, in list order)."""
+    if not C["chart_on"] or not C["chart_max"] or not items:
+        return 0
+    sent = 0
+    for x in sort_items(items, C)[:C["chart_max"]]:
+        tr = S["trades"].get(x["s"])
+        path = draw_chart(x["s"], x["rows"], x["a"], C, "%s · %s · %s · %s" % (x["s"], tf, "latest" if manual else label, "BUY" if side == 1 else "SELL"),
+                          "s6_chart_%d.png" % sent, mark_t=x["rows"][-1]["t"], entry=tr["entry"] if tr else None)
+        if path:
+            send_photo(path, "%s · %s %s · close ₹%s · candle %s · body %s" % (x["s"], tf, "BUY" if side == 1 else "SELL", num(x["c"]), num(x["cs"]), num(x["bs"])))
+            sent += 1
+    return sent
+
+
 def list_text(tf, label, side, items, total, span, C, manual=False):
     icon, word = ("🟢", "BUY") if side == 1 else ("🔴", "SELL")
     head = "%s %s %s LIST · %s%s" % (icon, tf.upper(), word, "latest" if manual else label, " (manual)" if manual else "")
@@ -710,8 +884,7 @@ def list_text(tf, label, side, items, total, span, C, manual=False):
     if not items:
         lines.append("No stock in your filters gave a %s %s." % (word, "on this candle" if C["mode"] == "new" else "state now"))
         return "\n".join(lines)
-    key = {"beta": lambda x: (-x["b"], x["s"]), "candle": lambda x: (-x["cs"], x["s"]), "body": lambda x: (-x["bs"], x["s"])}[C["sort"]]
-    items = sorted(items, key=key)
+    items = sort_items(items, C)
     lines.append("%d stock%s · %s first" % (len(items), "" if len(items) == 1 else "s", {"beta": "highest beta", "candle": "biggest candle", "body": "biggest body"}[C["sort"]]))
     lines.append("")
     w = max(len(x["s"]) for x in items)
@@ -820,7 +993,7 @@ def scan(token, S, C, due, now, now_ts, out):
                         continue
                     hit = sig[i] if C["mode"] == "new" else state[i]
                     if hit:
-                        R["items"].append({"s": sym, "b": rec["b"], "c": last["c"], "cs": last["h"] - last["l"], "bs": abs(last["c"] - last["o"]), "side": side})
+                        R["items"].append({"s": sym, "b": rec["b"], "c": last["c"], "cs": last["h"] - last["l"], "bs": abs(last["c"] - last["o"]), "side": side, "rows": rows, "a": a})
             if sym in S["trades"] and do_1h:
                 tr = S["trades"][sym]
                 rows = rows60
@@ -846,6 +1019,10 @@ def scan(token, S, C, due, now, now_ts, out):
             if not its and not C["empty"] and not d["manual"]:
                 continue
             FD.send(list_text(d["tf"], d["label"], side, its, total, R["span"], C, d["manual"]))
+            try:
+                send_charts(its, d["tf"], d["label"], side, C, S, d["manual"])
+            except Exception as e:
+                out.append(("⚠️ Charts could not be made: %s" % str(e)[:100], None))
         if R["skip"] and R["ok"] == 0 and uni:
             out.append(("ℹ️ System 6 · %s list %s: no stock had a finished candle to check (market closed or data late)." % (d["tf"], d["label"]), None))
         S["sent"].append(d["key"])
@@ -869,6 +1046,22 @@ def process_jobs(token, S, C, now_ts, out):
     jobs, S["jobs"] = S["jobs"], []
     for job in jobs:
         sym = job["sym"]
+        if job.get("verb") == "chart":
+            try:
+                rows60 = prep60(history(token, sym, "60", HIST_DAYS), now_ts)
+                rows = rows60 if job["tf"] == "1h" else agg4h(rows60)
+                a = analyse(rows, C)
+                if not a:
+                    out.append(("⚠️ Not enough candles for a %s chart of %s." % (job["tf"], sym), None))
+                    continue
+                tr = S["trades"].get(sym)
+                path = draw_chart(sym, rows, a, C, "%s · %s · last candle %s" % (sym, job["tf"], hm(rows[-1]["end"])), "s6_chart_req.png", mark_t=rows[-1]["t"], entry=tr["entry"] if tr else None)
+                if path and send_photo(path, "%s · %s chart · close ₹%s" % (sym, job["tf"], num(rows[-1]["c"]))):
+                    continue
+                out.append(("⚠️ The chart for %s could not be made." % sym, None))
+            except Exception as e:
+                out.append(("⚠️ Chart for %s failed: %s" % (sym, str(e)[:100]), None))
+            continue
         try:
             rows = prep60(history(token, sym, "60", HIST_DAYS), now_ts)
         except Exception as e:
@@ -1066,6 +1259,17 @@ def handle_text(st, text, when):
             pc = (tr["last"] / tr["entry"] - 1.0) * 100.0 * tr["side"]
             msg += "\nLast price ₹%s → %s%.2f%%" % (num(tr["last"]), "+" if pc >= 0 else "-", abs(pc))
         return [(msg, None)]
+    mc = re.match(r"^/?chart\s+(.+?)(?:\s+(1h|4h|60m|1 h|4 h))?\s*$", t, re.I)
+    if mc:
+        names = W.split_names(mc.group(1))[:1]
+        r = W.resolve(names[0]) if names else ("none", [])
+        if r[0] == "ask":
+            return [("❓ Which one? %s\nSend the exact name again, e.g. chart %s" % (", ".join(r[1][:6]), r[1][0]), None)]
+        if r[0] != "ok":
+            return [("❓ I could not find a stock called \"%s\"." % (names[0] if names else mc.group(1)), None)]
+        tf = "4h" if (mc.group(2) or "").lower().startswith("4") else "1h"
+        S["jobs"].append({"verb": "chart", "sym": r[1], "tf": tf, "when": when})
+        return [("📊 NOTED · %s %s chart. The picture comes at the next run." % (r[1], tf), None)]
     mi = re.match(r"^/?(bought|buy|in|long|enter|entered|track|short)\s+(.+?)(?:\s+([0-9]+(?:\.[0-9]+)?))?\s*$", t, re.I)
     if mi:
         verb = mi.group(1).lower()
