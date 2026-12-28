@@ -45,7 +45,7 @@ LAST_1H_START = 15 * 60 + 15
 NIFTY = "NSE:NIFTY50-INDEX"
 BETA_DAYS = 250
 EARLY_SEC = int(env("S6_EARLY_SEC", "420"))                 # a run may start up to 7 minutes before the list time and then waits for the candle
-FAST_GAP = float(env("S6_FAST_GAP", "0.12"))                # seconds between FYERS calls when several are made at once (about 8 a second)
+FAST_GAP = float(env("S6_FAST_GAP", "0.16"))                # seconds between FYERS calls when several are made at once (about 8 a second)
 FAST_WORKERS = 3
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -564,11 +564,14 @@ def hilega_cross(rows, C, side):
 # FYERS calls
 # ----------------------------------------------------------------------------------------------------------------------
 def history(token, sym, resolution, days):
-    try:
-        return FD.history(token, fyers_sym(sym) if not sym.startswith("NSE:") else sym, resolution=resolution, days=days)
-    except FD.RateLimited:
-        time.sleep(20)
-        return FD.history(token, fyers_sym(sym) if not sym.startswith("NSE:") else sym, resolution=resolution, days=days)
+    name = fyers_sym(sym) if not sym.startswith("NSE:") else sym
+    for tries in range(4):
+        try:
+            return FD.history(token, name, resolution=resolution, days=days)
+        except FD.RateLimited:
+            if tries == 3:
+                raise
+            time.sleep(8 + 8 * tries)
 
 
 def quotes(token, syms):
@@ -671,22 +674,32 @@ def build_step(token, S, C, now, budget):
             raw = history(token, NIFTY, "D", 360)
             B["nifty"] = [[datetime.fromtimestamp(int(c[0]), IST).date().isoformat(), float(c[4])] for c in raw]
         nifty = {datetime.strptime(d, "%Y-%m-%d").date(): v for d, v in B["nifty"]}
-        errors = 0
         while B["todo"] and time.time() - t0 < budget:
-            sym = B["todo"][0]
-            try:
-                raw = history(token, sym, "D", 360)
-            except FD.RateLimited:
-                break
-            except FD.FyersError:
-                errors += 1
-                B["todo"].pop(0)
-                continue
-            B["todo"].pop(0)
-            st_ = daily_stats(raw, now, nifty)
-            if st_ and lo <= st_["p"] <= hi:
-                B["recs"].append({"s": sym, "p": st_["p"], "v": st_["v"], "b": st_["b"]})
-            time.sleep(PACE)
+            chunk = B["todo"][:45]
+            got = {}
+
+            def one(sym):
+                _pace(FAST_GAP)
+                try:
+                    return sym, history(token, sym, "D", 360)
+                except Exception as e:
+                    return sym, e
+            with ThreadPoolExecutor(max_workers=FAST_WORKERS) as ex:
+                got = dict(ex.map(one, chunk))
+            limited = False
+            for sym in chunk:
+                raw = got.get(sym)
+                if isinstance(raw, FD.RateLimited):
+                    limited = True
+                    continue                                   # stays in the to-do list
+                B["todo"].remove(sym)
+                if isinstance(raw, Exception):
+                    continue
+                st_ = daily_stats(raw, now, nifty)
+                if st_ and lo <= st_["p"] <= hi:
+                    B["recs"].append({"s": sym, "p": st_["p"], "v": st_["v"], "b": st_["b"]})
+            if limited:
+                time.sleep(20)
         if not B["todo"]:
             S["uni"] = {"built": int(now.timestamp()), "date": now.strftime("%Y-%m-%d"), "band": B["band"], "checked": B["checked"], "recs": B["recs"]}
             S.pop("build", None)
@@ -900,6 +913,16 @@ def list_text(tf, label, side, items, total, span, C, manual=False):
     return "\n".join(lines)
 
 
+def slot_times(C, now):
+    out = []
+    if now.weekday() >= 5:
+        return out
+    for key in ("t1h", "t4h"):
+        for lab in [x for x in C[key].split(",") if x]:
+            out.append(int(now.replace(hour=int(lab[:2]), minute=int(lab[3:]), second=0, microsecond=0).timestamp()))
+    return out
+
+
 def due_slots(S, C, now, now_ts):
     out = []
     if now.weekday() >= 5:
@@ -928,7 +951,8 @@ def _pace(gap):
 
 
 def fetch_all(token, syms, days):
-    """60m candles for many stocks, a few calls at once (about 8 a second). {symbol: rows or the error}."""
+    """60m candles for many stocks, a few calls at once (about 6 a second). {symbol: rows or the error}.
+    Stocks that hit the FYERS limit are asked again after a short rest, so none is silently dropped."""
     def one(sym):
         _pace(FAST_GAP)
         try:
@@ -936,7 +960,20 @@ def fetch_all(token, syms, days):
         except Exception as e:
             return sym, e
     with ThreadPoolExecutor(max_workers=FAST_WORKERS) as ex:
-        return dict(ex.map(one, syms))
+        res = dict(ex.map(one, syms))
+    for rnd in range(2):
+        bad = [x for x in syms if isinstance(res.get(x), FD.RateLimited)]
+        if not bad:
+            break
+        print("rate limit: asking again for %d stocks" % len(bad), flush=True)
+        time.sleep(15)
+        for x in bad:
+            _pace(0.3)
+            try:
+                res[x] = history(token, x, "60", days)
+            except Exception as e:
+                res[x] = e
+    return res
 
 
 def merge_raw(old, new):
@@ -1378,8 +1415,9 @@ def run(token, st, now, full=True):
             out.append(("ℹ️ System 6: the stock list is not ready yet, so the list for this time was skipped. Send status to see the progress.", None))
         if not S.get("build") and S.get("uni") and (S.get("rebuild") or (after_close and S["uni"]["date"] != today)):
             start_build(S, C, now)                                        # after the close: rebuild with today's final price, volume and beta
-        if S.get("build") and not stepped:
-            msg = build_step(token, S, C, now, BUILD_BUDGET_NIGHT if (after_close or not due) else BUILD_BUDGET_DAY)
+        near_slot = bool(due) or any(0 <= ts_ - now_ts <= 2400 for ts_ in slot_times(C, now))
+        if S.get("build") and not stepped and not near_slot:
+            msg = build_step(token, S, C, now, BUILD_BUDGET_NIGHT)
             if msg:
                 out.append((msg, None))
     except FD.RateLimited as e:
