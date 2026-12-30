@@ -236,7 +236,11 @@ def main():
         nifty = LB.daily_closes(fetch(token, LB.NIFTY, "D", b0, b1))
         nifty.update(LB.daily_closes(fetch(token, LB.NIFTY, "D", a0, today)))
         if len(nifty) < 300:
-            raise SystemExit("NIFTY 50 history could not be read (%d days)." % len(nifty))
+            msg = "NIFTY 50 history could not be read (%d days). Last FYERS reply: %s" % (len(nifty), LB.LAST[0] or "none")
+            print(msg, flush=True)
+            if FD.TG_TOKEN and FD.TG_CHAT_ID:
+                FD.send("⚠️ Breakout backtest stopped.\n" + msg[:600])
+            raise SystemExit(msg)
         closes = {}
         count = [0]
 

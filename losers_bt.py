@@ -45,6 +45,7 @@ PACE = float(env("LB_PACE", "0.38"))            # seconds between FYERS calls (s
 BLOCK = 95                                      # FYERS gives at most 100 days of 5-minute candles per request
 NIFTY = "NSE:NIFTY50-INDEX"
 DEMO = "--demo" in sys.argv
+LAST = [""]                                     # the last reply FYERS gave (shown when something fails)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -115,8 +116,10 @@ def fetch_range(token, symbol, resolution, d0, d1):
             print("  %s network problem: %s" % (symbol, str(ex)[:80]), flush=True)
             time.sleep(5)
             continue
+        LAST[0] = "HTTP %s %s" % (r.status_code, str(j)[:250])
         if r.status_code == 429 or j.get("code") == -429:
-            time.sleep(15 + 10 * k)
+            print("  %s: FYERS says too many requests, waiting" % symbol, flush=True)
+            time.sleep(min(15 + 10 * k, 40))
             continue
         if j.get("s") == "ok":
             out = j.get("candles") or []
