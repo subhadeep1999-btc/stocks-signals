@@ -838,7 +838,9 @@
    "2026-12-29|1h|15:15",
    "2026-12-29|4h|16:00",
    "manual|1h|1798599836",
-   "manual|4h|1798599836"
+   "manual|4h|1798599836",
+   "manual|1h|1798600761",
+   "manual|4h|1798600761"
   ],
   "trades": {},
   "uni": {
@@ -3879,7 +3881,7 @@
  },
  "summary": false,
  "system": 6,
- "tg_offset": 758828073,
+ "tg_offset": 758828074,
  "watchlist": [
   "MANKIND",
   "GRSE",
