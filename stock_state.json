@@ -809,7 +809,9 @@
   }
  },
  "s6": {
-  "cfg": {},
+  "cfg": {
+   "bmin": 0.4
+  },
   "jobs": [],
   "seen": [],
   "sent": [
@@ -3877,7 +3879,7 @@
  },
  "summary": false,
  "system": 6,
- "tg_offset": 758828072,
+ "tg_offset": 758828073,
  "watchlist": [
   "MANKIND",
   "GRSE",
